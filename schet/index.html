@@ -40,29 +40,36 @@ footer{text-align:center}
 <script src="../lib/mqtt.min.js"></script>
 <script>
 {
-/* Common score. The phone page and the TV page swap it through two public MQTT servers (one backs up the other).
-   Only two numbers travel. n grows with every change, so the newest score always wins on every device. */
+/* Common score. The phone page and the TV page swap it through two public MQTT servers (one backs up the other; only the first keeps the last score).
+   Every open page counts its own presses: c[page]=[a plus,a minus,b plus,b minus], the score is the sum. Two states merge by maximum,
+   so a press made without internet or on another device is never lost. e = number of resets, a newer reset wins. Nothing but counts travels. */
 const Score=(()=>{
-  const TOPIC='ng27/9520979b6eeec8487c/score';
-  const HOSTS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],KEY='ng27score';
-  const me=Math.random().toString(36).slice(2,12),num=(x,m)=>Math.min(m,Math.max(0,Math.round(+x)||0));
-  const clean=x=>x&&typeof x==='object'&&'a' in x&&'b' in x?{a:num(x.a,999),b:num(x.b,999),n:num(x.n,1e9),id:String(x.id||'').slice(0,12)}:null;
-  const parse=t=>{try{return clean(JSON.parse(t))}catch(e){return null}};
-  const newer=(x,y)=>x.n>y.n||(x.n===y.n&&x.id>y.id);
-  let s={a:0,b:0,n:0,id:''},fn=()=>{},sent=true,timer=0;try{s=parse(localStorage.getItem(KEY))||s}catch(e){}
-  const show=()=>fn(s,!net.some(c=>c.connected)?'bad':sent?'ok':'wait');
-  const keep=x=>{s=x;try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
-  function push(only){const v=s;for(const c of only?[only]:net)if(c.connected)c.publish(TOPIC,JSON.stringify(v),{qos:1,retain:true},e=>{if(!e&&v===s){sent=true;show()}})}
-  function change(x){keep({...x,n:s.n+1,id:me});sent=false;show();clearTimeout(timer);timer=setTimeout(push,150)}
-  const net=!window.mqtt?[]:HOSTS.map(h=>{const c=mqtt.connect(h,{clientId:'ng27_'+me+Math.random().toString(36).slice(2,6),keepalive:20,reconnectPeriod:3000,connectTimeout:8000,queueQoSZero:false});let seen=0;
-    c.on('connect',()=>{clearTimeout(seen);c.subscribe(TOPIC,{qos:1});seen=setTimeout(()=>{if(s.n)push(c)},2500);show()});
-    c.on('message',(t,m)=>{const x=parse(m.toString());if(!x)return;clearTimeout(seen);if(newer(x,s)){keep(x);sent=true;show()}else if(newer(s,x))push(c)});
-    c.on('close',show);c.on('error',()=>{});return c});
-  addEventListener('storage',e=>{if(e.key!==KEY)return;const x=parse(e.newValue);if(x&&newer(x,s)){s=x;sent=true;show()}});
+  const TOPIC='ng27/9520979b6eeec8487c/score/2',HOSTS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],KEY='ng27score2';
+  const me=Math.random().toString(36).slice(2,10),num=x=>Math.min(9999,Math.max(0,Math.round(+x)||0));
+  const parse=t=>{try{const x=JSON.parse(t);if(!x||typeof x!=='object'||!x.c)return null;const c={};for(const k of Object.keys(x.c).slice(0,200))if(/^[a-z0-9]{1,10}$/.test(k)&&Array.isArray(x.c[k]))c[k]=[0,1,2,3].map(i=>num(x.c[k][i]));return{e:num(x.e),c}}catch(e){return null}};
+  const str=x=>JSON.stringify({e:x.e,c:Object.fromEntries(Object.entries(x.c).sort())});
+  const merge=(x,y)=>{if(x.e!==y.e)return x.e>y.e?x:y;const c={...x.c};for(const k in y.c)c[k]=c[k]?c[k].map((v,i)=>Math.max(v,y.c[k][i])):y.c[k];return{e:x.e,c}};
+  let s={e:0,c:{}},fn=()=>{},sent=true,early=true,timer=0;try{s=parse(localStorage.getItem(KEY))||s}catch(e){}
+  const get=()=>{let a=0,b=0;for(const v of Object.values(s.c)){a+=v[0]-v[1];b+=v[2]-v[3]}return{a:Math.max(0,a),b:Math.max(0,b)}};
+  const show=()=>fn(get(),net.some(c=>c.connected)?(sent?'ok':'wait'):early&&net.length?'start':'bad');
+  const keep=x=>{s=x;try{localStorage.setItem(KEY,str(s))}catch(e){}show()};
+  const push=only=>{const v=str(s);for(const c of only?[only]:net)if(c.connected&&c.ready)c.publish(TOPIC,v,{qos:1,retain:true},e=>{if(!e&&v===str(s)){sent=true;show()}})};
+  const later=()=>{clearTimeout(timer);timer=setTimeout(()=>push(),150)};
+  const change=x=>{sent=false;keep(x);later()};
+  const net=!window.mqtt?[]:HOSTS.map(h=>{const c=mqtt.connect(h,{clientId:'ng27_'+me+Math.random().toString(36).slice(2,6),keepalive:20,reconnectPeriod:3000,connectTimeout:8000,queueQoSZero:false});c.ready=false;let wait=0;
+    const empty=()=>!s.e&&!Object.keys(s.c).length;
+    /* first listen for the kept score, then ask the other pages and send ours */
+    c.on('connect',()=>{early=false;c.subscribe([TOPIC,TOPIC+'/ask'],{qos:1},()=>{clearTimeout(wait);wait=setTimeout(()=>{c.ready=true;c.publish(TOPIC+'/ask',me);if(!empty())push(c)},600)});show()});
+    c.on('message',(t,m)=>{if(t===TOPIC+'/ask'){if(m.toString()!==me&&!empty())push(c);return}
+      const x=parse(m.toString());if(!x)return;const was=str(s),y=merge(s,x),now=str(y);if(now!==was)keep(y);if(now!==str(x))later()});
+    c.on('close',()=>{c.ready=false;clearTimeout(wait);show()});c.on('error',()=>{});return c});
+  setTimeout(()=>{early=false;show()},9000);
+  addEventListener('storage',e=>{if(e.key!==KEY)return;const x=parse(e.newValue);if(x){const y=merge(s,x);if(str(y)!==str(s)){s=y;show()}}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const c of net)if(!c.connected&&!c.reconnecting)c.reconnect()});
-  return{get:()=>s,add:(t,d)=>change({...s,[t]:num(s[t]+d,999)}),reset:()=>change({...s,a:0,b:0}),on:f=>{fn=f;show()},net}})();
+  return{get,add:(t,d)=>{if(d<0&&!get()[t])return;const v=[...(s.c[me]||[0,0,0,0])];v[(t==='b'?2:0)+(d<0?1:0)]++;change({e:s.e,c:{...s.c,[me]:v}})},
+    reset:()=>change({e:s.e+1,c:{}}),on:f=>{fn=f;show()},net}})();
 
-const $=id=>document.getElementById(id),TXT={ok:'Счёт на экране обновлён',wait:'Отправляю на экран…',bad:'Нет связи. Счёт сохранён здесь, отправлю сам'};
+const $=id=>document.getElementById(id),TXT={start:'Подключаюсь к экрану…',ok:'Связь есть, счёт отправлен',wait:'Отправляю на экран…',bad:'Нет связи. Счёт сохранён здесь, отправлю сам'};
 Score.on((s,net)=>{for(const t of['a','b']){$('s'+t).textContent=s[t];$('s'+t).classList.toggle('wide',s[t]>99)}$('net').textContent=TXT[net];$('net').className=net});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)Score.add(b.dataset.t,+b.dataset.d)});
 let sure=0;const calm=()=>{clearTimeout(sure);sure=0;$('reset').textContent='Обнулить счёт';$('reset').className=''};
