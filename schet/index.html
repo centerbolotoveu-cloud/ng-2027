@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Счётчик</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0c2a21;--card:#1a4b3a;--ink:#f6f3ec;--mute:#b8cbbf;--acc:#ff8a1f;--ice:#bfe3f5;--dark:#10251d}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:500 17px/1.4 Manrope,system-ui,sans-serif;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:16px;min-height:480px;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+header{text-align:center}
+#net{color:var(--mute);margin:0}#net.bad{color:#ffc9a0;font-weight:700}
+main{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%;max-width:900px;margin:0 auto}
+section{border-radius:24px;padding:18px 12px 12px;color:var(--dark);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:10px;text-align:center}
+.a{background:var(--acc)}.b{background:var(--ice)}
+h2{font:700 clamp(15px,4.4vw,28px)/1.2 Unbounded,sans-serif;margin:0}
+output{font:700 clamp(72px,24vw,190px)/1 Unbounded,sans-serif;align-self:center;font-variant-numeric:tabular-nums}
+output.wide{font-size:clamp(48px,14vw,150px)}
+button{font:700 20px/1 Manrope,sans-serif;border:0;border-radius:16px;min-height:52px;cursor:pointer;color:inherit;touch-action:manipulation}
+button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+button:active{transform:scale(.97)}
+.plus{background:var(--dark);color:#fff;font-size:34px;min-height:96px}
+.minus{background:#0002}
+footer{text-align:center}
+#reset{background:var(--card);padding:0 24px;font-size:17px}#reset.sure{background:#b3261e;color:#fff}
+</style>
+</head>
+<body>
+<header><p id="net" role="status">Подключаюсь к экрану…</p></header>
+<main>
+<section class="a"><h2>Мандарины</h2><output id="sa">0</output><button class="plus" data-t="a" data-d="1" aria-label="Мандарины плюс один">+1</button><button class="minus" data-t="a" data-d="-1" aria-label="Мандарины минус один">−1</button></section>
+<section class="b"><h2>Снежинки</h2><output id="sb">0</output><button class="plus" data-t="b" data-d="1" aria-label="Снежинки плюс один">+1</button><button class="minus" data-t="b" data-d="-1" aria-label="Снежинки минус один">−1</button></section>
+</main>
+<footer><button id="reset">Обнулить счёт</button></footer>
+<script>
+{
+/* Common score. The phone page and the TV page swap it through ntfy.sh: only two numbers travel, nothing else. */
+const Score=(()=>{
+  const BASE='https://ntfy.sh/ng27-f9590f4625d8a1e057',KEY='ng27score';
+  const me=Math.random().toString(36).slice(2),num=x=>Math.min(999,Math.max(0,Math.round(+x)||0));
+  const read=()=>{try{const x=JSON.parse(localStorage.getItem(KEY));return x&&{a:num(x.a),b:num(x.b)}}catch(e){return null}};
+  let s=read()||{a:0,b:0},net='wait',ver=0,pend=false,timer=0,es=null,beat=0,fn=()=>{};
+  const show=()=>fn(s,pend?(net==='bad'?'bad':'wait'):net);
+  const setNet=n=>{net=n;show()};
+  const keep=x=>{s={a:num(x.a),b:num(x.b)};try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+  const parse=t=>{try{const x=JSON.parse(t);return x&&'a' in x&&'b' in x?x:null}catch(e){return null}};
+  function got(x){if(pend||!x)return;keep(x);show()}
+  async function pull(){const v=ver;try{const r=await fetch(BASE+'/json?poll=1&since=all',{cache:'no-store'});if(!r.ok)throw 0;
+    const l=(await r.text()).trim().split('\n').map(t=>{try{return JSON.parse(t)}catch(e){return {}}}).filter(m=>m.event==='message').map(m=>parse(m.message)).filter(Boolean);
+    if(v===ver&&l.length)got(l[l.length-1]);setNet('ok')}catch(e){setNet('bad')}}
+  function connect(){if(es)es.close();beat=Date.now();es=new EventSource(BASE+'/sse');
+    es.onopen=()=>{beat=Date.now();pull()};es.addEventListener('keepalive',()=>{beat=Date.now()});
+    es.onmessage=e=>{beat=Date.now();const m=JSON.parse(e.data),x=parse(m.message);if(x&&x.id!==me)got(x)};
+    es.onerror=()=>setNet('bad')}
+  async function push(){const v=ver;try{const r=await fetch(BASE,{method:'POST',body:JSON.stringify({a:s.a,b:s.b,id:me})});if(!r.ok)throw 0;
+      if(v===ver){pend=false;setNet('ok')}}
+    catch(e){net='bad';show();clearTimeout(timer);timer=setTimeout(push,5000)}}
+  function change(x){keep(x);ver++;pend=true;show();clearTimeout(timer);timer=setTimeout(push,250)}
+  addEventListener('storage',e=>{if(e.key===KEY&&!pend){const x=read();if(x){s=x;show()}}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)connect()});
+  addEventListener('online',connect);
+  setInterval(()=>{if(Date.now()-beat>100000||(es&&es.readyState===2))connect()},10000);
+  connect();
+  return{get:()=>s,add:(t,d)=>change({...s,[t]:s[t]+d}),reset:()=>change({a:0,b:0}),on:f=>{fn=f;show()}}})();
+
+const $=id=>document.getElementById(id),TXT={ok:'Счёт на экране обновлён',wait:'Отправляю на экран…',bad:'Нет связи. Счёт сохранён здесь, отправлю сам'};
+Score.on((s,net)=>{for(const t of['a','b']){$('s'+t).textContent=s[t];$('s'+t).classList.toggle('wide',s[t]>99)}$('net').textContent=TXT[net];$('net').className=net});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)Score.add(b.dataset.t,+b.dataset.d)});
+let sure=0;const calm=()=>{clearTimeout(sure);sure=0;$('reset').textContent='Обнулить счёт';$('reset').className=''};
+$('reset').addEventListener('click',()=>{if(sure){calm();Score.reset();return}$('reset').textContent='Точно обнулить? Нажми ещё раз';$('reset').className='sure';sure=setTimeout(calm,4000)});
+}
+</script>
+</body>
+</html>
