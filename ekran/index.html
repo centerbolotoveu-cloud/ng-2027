@@ -88,7 +88,7 @@ const Q={"songs":[{"l":"ru","a":"Пять минут","b":"Людмила Гур
 const Score=(()=>{
   const TOPIC='ng27/9520979b6eeec8487c/score/3',HOSTS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],KEY='ng27score3';
   const me=Math.random().toString(36).slice(2,10),num=x=>Math.min(9999,Math.max(0,Math.round(+x)||0));
-  const parse=t=>{try{const x=JSON.parse(t);if(!x||typeof x!=='object'||!x.c)return null;const c={};for(const k of Object.keys(x.c).slice(0,200))if(/^[a-z0-9]{1,10}$/.test(k)&&Array.isArray(x.c[k]))c[k]=[0,1,2,3].map(i=>num(x.c[k][i]));const t={};for(const k of Object.keys(x.t||{}).slice(0,400))if(/^\w{1,40}$/.test(k)&&Array.isArray(x.t[k]))t[k]=[num(x.t[k][0]),x.t[k][1]?1:0];return{e:num(x.e),c,t}}catch(e){return null}};
+  const parse=text=>{try{const x=JSON.parse(text);if(!x||typeof x!=='object'||!x.c)return null;const c={};for(const k of Object.keys(x.c).slice(0,200))if(/^[a-z0-9]{1,10}$/.test(k)&&Array.isArray(x.c[k]))c[k]=[0,1,2,3].map(i=>num(x.c[k][i]));const t={};for(const k of Object.keys(x.t||{}).slice(0,400))if(/^\w{1,40}$/.test(k)&&Array.isArray(x.t[k]))t[k]=[num(x.t[k][0]),x.t[k][1]?1:0];return{e:num(x.e),c,t}}catch(e){return null}};
   const sorted=o=>Object.fromEntries(Object.entries(o).sort()),str=x=>JSON.stringify({e:x.e,c:sorted(x.c),t:sorted(x.t)});
   const merge=(x,y)=>{const t={...x.t};for(const k in y.t){const p=t[k],q=y.t[k];if(!p||q[0]>p[0]||(q[0]===p[0]&&q[1]>p[1]))t[k]=q}
     if(x.e!==y.e)return{...(x.e>y.e?x:y),t};const c={...x.c};for(const k in y.c)c[k]=c[k]?c[k].map((v,i)=>Math.max(v,y.c[k][i])):y.c[k];return{e:x.e,c,t}};
