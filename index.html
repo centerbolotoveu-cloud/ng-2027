@@ -81,8 +81,22 @@ nav.scroll a.host{background:var(--acc);color:#2a1300}
 .list{background:var(--bg2);border-radius:16px;padding:16px}
 .list h3{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px}
 .list h3 span{color:var(--acc);font-family:Manrope,sans-serif;font-weight:700;font-size:15px}
-.item{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px;align-items:center;padding:2px 0}
-.item.done .t{text-decoration:line-through;opacity:.55}
+.item{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:48px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.item .box{width:32px;height:32px;border-radius:10px;border:2px solid #4a8a70;display:grid;place-items:center}
+.item .box svg{width:18px;height:18px;opacity:0}
+.item[aria-checked=true] .box{background:var(--acc);border-color:var(--acc)}
+.item[aria-checked=true] .box svg{opacity:1}
+.item[aria-checked=true] .t{text-decoration:line-through;opacity:.55}
+.item .by{font-size:14px;font-weight:700;background:var(--acc);color:#2a1300;padding:3px 10px;border-radius:999px}
+.item .by:empty{display:none}
+.iam{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:16px}
+.iam button,.pickbox button{min-height:44px;padding:8px 18px;border-radius:999px;border:2px solid #4a8a70;background:transparent;color:var(--ink);font:700 16px Manrope,sans-serif;cursor:pointer}
+.pickbox{margin:auto;border:0;border-radius:20px;padding:22px;background:var(--card);color:var(--ink);width:min(380px,calc(100vw - 32px))}
+.pickbox::backdrop{background:rgba(5,18,14,.75)}
+.pickbox h3{margin-bottom:14px}
+.pickbox div{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pickbox .no{width:100%;margin-top:10px;border-color:transparent;color:var(--mute)}
+.pickbox .yes{background:var(--acc);border-color:var(--acc);color:#2a1300}
 .bar{height:6px;background:#0b241c;border-radius:3px;margin-bottom:12px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--acc);width:0}
 .note{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:16px;color:var(--mute)}
@@ -163,7 +177,7 @@ nav.scroll a.host{background:var(--acc);color:#2a1300}
 .tabs button span{opacity:.6;margin-left:6px;font-weight:600}
 footer{background:var(--bg);color:var(--mute);font-size:14px}
 </style>
-<style>.tick,.bar,.sync,span[id^=c_]{display:none!important}.row{grid-template-columns:minmax(0,1fr) auto!important}.item{grid-template-columns:minmax(0,1fr)!important}.item .t::before{content:'• '}</style>
+<style>.tick,#sync1{display:none!important}.row{grid-template-columns:minmax(0,1fr) auto!important}</style>
 </head>
 <body>
 
@@ -257,8 +271,9 @@ footer{background:var(--bg);color:var(--mute);font-size:14px}
   <div class="wrap">
     <h2 data-t="shopH"></h2>
     <p class="lead" data-t="shopL"></p>
+    <div class="iam"><span id="iamT"></span><button id="iamB"></button></div>
     <div class="shop" id="shop"></div>
-    <p class="sync" id="sync2"></p>
+    <p class="sync" id="sync2" role="status"></p>
   </div>
 </section>
 
@@ -273,6 +288,7 @@ footer{background:var(--bg);color:var(--mute);font-size:14px}
 
 <footer class="band"><div class="wrap" data-t="foot"></div></footer>
 
+<script src="lib/mqtt.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -292,7 +308,9 @@ ru:{kick:'31 декабря 2026 → 1 января 2027',h1:'Наш Новый 
  ask1H:'План примерный',ask1:'Это не строгий план, а чтобы примерно понимать вечер. Кто хочет — приходит раньше или позже и уходит, когда удобно.',
  ask2H:'Одевайтесь тепло',ask2:'Примерно с 22:00–22:30 и до полуночи мы на улице. Возьмите тёплую куртку, шапку, перчатки и удобную обувь.',
  menuH:'Меню и кто что готовит',menuL:'Готовим тремя парами. Если захотим поменяться блюдами, просто договоримся. Торт не покупаем, к чаю будут шоколадки и сладости.',
- shopH:'Кто что покупает',shopL:'Покупки распределены по тому, кому что удобнее купить, а не строго по блюдам. Количество примерное, на 6 человек. Купили — напишите Коле, чтобы никто не купил то же самое второй раз.',
+ shopH:'Кто что покупает',shopL:'Покупки распределены по тому, кому что удобнее купить, а не строго по блюдам. Количество примерное, на 6 человек. Купили — нажмите на продукт и выберите своё имя. Галочку и имя сразу увидят все.',
+ iam:n=>n?`Вы: <b>${n}</b>`:'Выберите своё имя, чтобы отмечать покупки.',iamPick:'Выбрать имя',iamCh:'Сменить',askWho:'Кто вы?',askOff:n=>`Это отметка: ${n}. Снять галочку?`,yes:'Снять',no:'Отмена',
+ sh_start:'Загружаем галочки…',sh_ok:'Галочки общие, их видят все.',sh_wait:'Отправляем галочку…',sh_bad:'Нет связи. Ваши галочки сохранены на телефоне и отправятся, когда появится интернет.',
  foot:'Если что-то не так или хотите поменяться блюдами, пишите Коле.',
  dish:n=>n===1?'блюдо':n<5?'блюда':'блюд',
  loading:'Загружаем отметки…',ro:'Отмечает Коля. Купили или приготовили — напишите ему.',fail:'Не сохранилось, попробуй ещё раз.',needClaude:'Отметки сохраняются, только когда страница открыта в Claude.',slow:'Отметки пока не загрузились, проверь интернет.',down:'Отметки сейчас недоступны.',
@@ -307,7 +325,9 @@ cs:{kick:'31. prosince 2026 → 1. ledna 2027',h1:'Náš Silvestr 2026',
  ask1H:'Plán je přibližný',ask1:'Není to přesný plán, jen ať víme, jak zhruba večer poběží. Kdo chce, přijde dřív nebo později a odejde, kdy se mu hodí.',
  ask2H:'Oblečte se teple',ask2:'Zhruba od 22:00–22:30 do půlnoci jsme venku. Vezměte si teplou bundu, čepici, rukavice a pohodlné boty.',
  menuH:'Menu a kdo co vaří',menuL:'Vaříme ve třech párech. Když si budeme chtít jídla vyměnit, prostě se domluvíme. Dort nekupujeme, k čaji budou čokolády a sladkosti.',
- shopH:'Kdo co kupuje',shopL:'Nákupy jsou rozdělené podle toho, komu se co hodí koupit, ne přesně podle jídel. Množství je přibližné, pro 6 lidí. Koupili jste — napište Koljovi, ať nikdo nekoupí totéž dvakrát.',
+ shopH:'Kdo co kupuje',shopL:'Nákupy jsou rozdělené podle toho, komu se co hodí koupit, ne přesně podle jídel. Množství je přibližné, pro 6 lidí. Koupili jste něco? Klepněte na položku a vyberte své jméno. Odškrtnutí i jméno hned uvidí všichni.',
+ iam:n=>n?`Vy: <b>${n}</b>`:'Vyberte své jméno, abyste mohli odškrtávat nákupy.',iamPick:'Vybrat jméno',iamCh:'Změnit',askWho:'Kdo jste?',askOff:n=>`Odškrtnuto: ${n}. Zrušit odškrtnutí?`,yes:'Zrušit',no:'Zpět',
+ sh_start:'Načítáme odškrtnutí…',sh_ok:'Odškrtnutí jsou společná, vidí je všichni.',sh_wait:'Odesíláme…',sh_bad:'Bez připojení. Vaše odškrtnutí jsou uložená v telefonu a odešlou se, až bude internet.',
  foot:'Když něco nesedí nebo se chcete vyměnit u jídel, napište Koljovi.',
  dish:n=>n===1?'jídlo':n<5?'jídla':'jídel',
  loading:'Načítáme odškrtnutí…',ro:'Odškrtává Kolja. Koupili nebo uvařili jste — napište mu.',fail:'Neuložilo se, zkus to znovu.',needClaude:'Odškrtnutí se ukládá, jen když je stránka otevřená v Claude.',slow:'Odškrtnutí se zatím nenačetla, zkontroluj internet.',down:'Odškrtnutí teď nejsou dostupná.',
@@ -359,6 +379,50 @@ function drawGit(){const D=T[L],E=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;'
   $('gitTabs').innerHTML=Object.keys(GTAB).map(k=>`<button data-gt="${k}" aria-pressed="${k===gt}">${D['git_'+k]}<span>${GIT.filter(GTAB[k]).length}</span></button>`).join('');
   $('gits').innerHTML=GIT.filter(GTAB[gt]).map(x=>`<a class="git" href="${x[4]}" target="_blank" rel="noopener"><b lang="${x[1]}">${E(x[2])}</b><span class="by">${E(x[3])}</span><span class="ch">${x[5].slice(0,9).map(c=>`<i>${E(c)}</i>`).join('')}${x[5].length>9?`<i>+${x[5].length-9}</i>`:''}</span>${x[6]?`<span class="easy">${D.gitEasy}</span>`:''}<span class="go">${D.gitGo}</span></a>`).join('')}
 $('gitTabs').addEventListener('click',e=>{const b=e.target.closest('[data-gt]');if(b){gt=b.dataset.gt;drawGit();$('gitTabs').querySelector(`[data-gt=${gt}]`).focus({preventScroll:true})}});
+/* Common shopping ticks. Every open page keeps t[item]=[version, person 1-6 or 0], a newer version wins, so a tick made without internet is not lost.
+   Swapped through two public MQTT servers (only the first keeps the last state, every phone also keeps its own copy and sends it back); only item codes and numbers travel, never names. */
+const PEOPLE=[['Аня','Aňa'],['Олег','Oleg'],['Коля','Kolja'],['Юля','Julie'],['Толя','Tolja'],['Валерия','Valerie']];
+const pname=n=>n?PEOPLE[n-1][L==='cs'?1:0]:'';
+const sid=(k,it)=>{let h=5381;for(const c of k+it[0])h=(h*33^c.codePointAt(0))>>>0;return k+h.toString(36)};
+const Shop=(()=>{
+  const TOPIC=window.SHOP_TOPIC||'ng27/4e1c07b2d95af3680b/shop/1',HOSTS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'],KEY='ng27shop:'+TOPIC;
+  const me=Math.random().toString(36).slice(2,10),ids=new Set(Object.entries(SHOP).flatMap(([k,a])=>a.map(it=>sid(k,it))));
+  const parse=text=>{try{const x=JSON.parse(text),o={};for(const k of ids){const v=x.t[k];if(Array.isArray(v)&&Number.isInteger(v[0])&&v[0]>0&&v[0]<1000&&Number.isInteger(v[1])&&v[1]>=0&&v[1]<=PEOPLE.length)o[k]=[v[0],v[1]]}return o}catch(e){return null}};
+  const str=x=>JSON.stringify({t:Object.fromEntries(Object.entries(x).sort())});
+  const merge=(x,y)=>{const o={...x};for(const k in y)if(!o[k]||y[k][0]>o[k][0]||(y[k][0]===o[k][0]&&y[k][1]>o[k][1]))o[k]=y[k];return o};
+  let s={},fn=()=>{},sent=true,early=true,timer=0;try{s=parse(localStorage.getItem(KEY))||{}}catch(e){}
+  const state=()=>net.some(c=>c.connected)?(sent?'ok':'wait'):early&&net.length?'start':'bad';
+  const show=()=>fn();
+  const keep=x=>{s=x;try{localStorage.setItem(KEY,str(s))}catch(e){}show()};
+  const push=only=>{const text=str(s);for(const c of only?[only]:net)if(c.connected&&c.ready)c.publish(TOPIC,text,{qos:1,retain:true},e=>{if(!e&&text===str(s)){sent=true;show()}})};
+  const later=()=>{clearTimeout(timer);timer=setTimeout(()=>push(),150)};
+  const net=!window.mqtt?[]:HOSTS.map(h=>{const c=mqtt.connect(h,{clientId:'ng27s_'+me+Math.random().toString(36).slice(2,6),keepalive:20,reconnectPeriod:4000,connectTimeout:8000,queueQoSZero:false});c.ready=false;let wait=0;const has=()=>Object.keys(s).length;
+    /* first listen for the kept state, then ask the other pages and send ours */
+    c.on('connect',()=>{early=false;c.subscribe([TOPIC,TOPIC+'/ask'],{qos:1},()=>{clearTimeout(wait);wait=setTimeout(()=>{c.ready=true;c.publish(TOPIC+'/ask',me);if(has())push(c)},900)});show()});
+    c.on('message',(tp,m)=>{if(tp===TOPIC+'/ask'){if(m.toString()!==me&&has())push(c);return}
+      const x=parse(m.toString());if(!x)return;const y=merge(s,x);if(str(y)!==str(s)){keep(y);later()}else if(str(y)!==str(x))later()});
+    c.on('close',()=>{c.ready=false;clearTimeout(wait);show()});c.on('error',()=>{});return c});
+  setTimeout(()=>{early=false;show()},9000);
+  addEventListener('storage',e=>{if(e.key!==KEY)return;const x=parse(e.newValue);if(x){s=merge(s,x);show()}});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)for(const c of net)if(!c.connected&&!c.reconnecting)c.reconnect()});
+  return{who:id=>s[id]?s[id][1]:0,set:(id,n)=>{sent=false;keep({...s,[id]:[(s[id]?s[id][0]:0)+1,n]});later()},on:f=>{fn=f},state,net}})();
+const who=id=>pname(Shop.who(id));
+let iam=0;try{iam=+localStorage.getItem('ng27iam')||0;if(!PEOPLE[iam-1])iam=0}catch(e){}
+function paintShop(){const D=T[L];
+  for(const el of document.querySelectorAll('[data-sid]')){const n=who(el.dataset.sid);el.setAttribute('aria-checked',!!n);el.querySelector('.by').textContent=n}
+  for(const k of Object.keys(SHOP)){const n=SHOP[k].filter(it=>Shop.who(sid(k,it))).length;$('c_'+k).textContent=n+'/'+SHOP[k].length;$('b_'+k).style.width=(n/SHOP[k].length*100)+'%'}
+  $('iamT').innerHTML=D.iam(pname(iam));$('iamB').textContent=iam?D.iamCh:D.iamPick;$('sync2').textContent=D['sh_'+Shop.state()]}
+/* small question window: resolves with the value of the pressed button, '' = cancelled */
+function askBox(title,buttons){return new Promise(ok=>{const d=document.createElement('dialog'),end=v=>{ok(v);d.remove()};d.className='pickbox';d.innerHTML=`<h3>${title}</h3><div>${buttons}</div><button class="no" value="">${T[L].no}</button>`;
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)end(b.value);else if(e.target===d)end('')});
+  d.addEventListener('close',()=>end(''));document.body.append(d);d.showModal()})}
+async function pickMe(){const n=+await askBox(T[L].askWho,PEOPLE.map((_,i)=>`<button value="${i+1}">${pname(i+1)}</button>`).join(''));
+  if(n){iam=n;try{localStorage.setItem('ng27iam',n)}catch(e){}paintShop()}return n}
+$('iamB').addEventListener('click',pickMe);
+$('shop').addEventListener('click',async e=>{const el=e.target.closest('[data-sid]');if(!el)return;const id=el.dataset.sid,n=Shop.who(id);
+  if(!n){if(iam||await pickMe())if(!Shop.who(id))Shop.set(id,iam)}
+  else if(n===iam||await askBox(T[L].askOff(pname(n)),`<button class="yes" value="1">${T[L].yes}</button>`)){if(Shop.who(id)===n)Shop.set(id,0)}});
+Shop.on(paintShop);
 const done={};let db=null,canWrite=true,statusKey='loading';
 function render(){
   const D=T[L];
@@ -369,8 +433,8 @@ function render(){
   const count=k=>MENU.filter(m=>m[3]===k).length;
   $('cooks').innerHTML=Object.entries(COOKS).map(([k,c])=>`<div class="cook${c.guest?' guest':''}"><h3>${t(c.name)}</h3><p>${t(c.role)}</p><div class="n">${count(k)}<small>${D.dish(count(k))}</small></div></div>`).join('');
   $('menuList').innerHTML=Object.keys(CAT).map(c=>`<p class="cat">${t(CAT[c])}</p><div class="rows">${MENU.filter(m=>m[1]===c).map(m=>`<div class="row" data-id="${m[0]}"><button class="tick" aria-pressed="false" aria-label="${D.tickDone}: ${t(m[2])}">${CHECK}</button><div><div class="t">${t(m[2])}</div><div class="w">${t(m[4])}</div></div><span class="who">${t(COOKS[m[3]].name)}</span></div>`).join('')}</div>`).join('');
-  $('shop').innerHTML=Object.entries(SHOP).map(([k,items])=>`<div class="list"><h3>${t(SHOPN[k])} <span id="c_${k}"></span></h3><div class="bar"><i id="b_${k}"></i></div>${items.map((it,i)=>`<div class="item" data-id="s_${k}_${i}"><button class="tick" aria-pressed="false" aria-label="${D.tickBought}: ${it[L==='cs'?1:0]}">${CHECK}</button><span class="t">${it[L==='cs'?1:0]}</span></div>`).join('')}</div>`).join('');
-  drawGit();paintTicks();status(statusKey);tick();
+  $('shop').innerHTML=Object.entries(SHOP).map(([k,items])=>`<div class="list"><h3>${t(SHOPN[k])} <span id="c_${k}"></span></h3><div class="bar"><i id="b_${k}"></i></div>${items.map(it=>`<button class="item" role="checkbox" aria-checked="false" data-sid="${sid(k,it)}"><span class="box">${CHECK}</span><span class="t">${it[L==='cs'?1:0]}</span><span class="by"></span></button>`).join('')}</div>`).join('');
+  drawGit();paintTicks();paintShop();status(statusKey);tick();
 }
 for(const b of document.querySelectorAll('.langsw button'))b.addEventListener('click',()=>{if(L===b.dataset.l)return;L=b.dataset.l;try{localStorage.setItem('ny27lang',L)}catch(e){}render()});
 
@@ -384,9 +448,8 @@ cdT=setInterval(tick,1000);
 
 function paintTicks(){
   for(const el of document.querySelectorAll('[data-id]')){const on=!!done[el.dataset.id];el.classList.toggle('done',on);el.querySelector('.tick').setAttribute('aria-pressed',on)}
-  for(const k of Object.keys(SHOP)){const n=SHOP[k].filter((_,i)=>done[`s_${k}_${i}`]).length;$('c_'+k).textContent=n+'/'+SHOP[k].length;$('b_'+k).style.width=(n/SHOP[k].length*100)+'%'}
 }
-function status(k){statusKey=k;const s=k?T[L][k]:'';$('sync1').textContent=s;$('sync2').textContent=s}
+function status(k){statusKey=k;const s=k?T[L][k]:'';$('sync1').textContent=s}
 document.addEventListener('click',async e=>{
   const el=e.target.closest('.tick');if(!el)return;
   const id=el.closest('[data-id]').dataset.id;
@@ -412,7 +475,7 @@ if(window.claude&&window.claude.use){
 
 addEventListener('claude:export',e=>{
   e.detail.setRows('#menuList',MENU.map(m=>({'Раздел':t(CAT[m[1]]),'Блюдо':t(m[2]),'Кто':t(COOKS[m[3]].name),'Где и когда':t(m[4]),'Готово':done[m[0]]?'да':''})));
-  e.detail.setRows('#shop',Object.entries(SHOP).flatMap(([k,it])=>it.map((x,i)=>({'Кто покупает':t(SHOPN[k]),'Что':x[L==='cs'?1:0],'Куплено':done[`s_${k}_${i}`]?'да':''}))));
+  e.detail.setRows('#shop',Object.entries(SHOP).flatMap(([k,it])=>it.map(x=>({'Кто покупает':t(SHOPN[k]),'Что':x[L==='cs'?1:0],'Кто купил':who(sid(k,x))}))));
 });
 }
 </script>
