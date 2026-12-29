@@ -194,8 +194,8 @@ setInterval(()=>{if(!ytOk||!ytV)return;const d=yt.getVideoData&&yt.getVideoData(
   if($('bar'))$('bar').style.width=Math.min(t/(lim||yt.getDuration()||1),1)*100+'%'},50);
 function stop(){au.pause();ytPause()}
 /* thinking music: plays while the question is on screen, fades out on the answer; button or key M switches it off */
-const BEDS=[['Раздумья','HuABhumm6fY',0],['Миллионер','6Wi9_QKJ_8A',4],['Пантера','VyZiIuMufTA',0],['Миссия','O07WucFwdq8',0],['Хитрый план','7tK3xbDHEVA',0]],BEDK={blizhe:0,film:1};
-let yb=null,ybOk=false,bedOn=true,bedV='',bedGo=false,bedT=0,bedVol=0;try{bedOn=localStorage.getItem('ng27bed')!=='off';Object.assign(BEDK,JSON.parse(localStorage.getItem('ng27beds2')||'{}'))}catch(e){}
+const BEDS=[['Миллионер','6Wi9_QKJ_8A',4],['Раздумья','HuABhumm6fY',0],['Пантера','VyZiIuMufTA',0],['Миссия','O07WucFwdq8',0],['Хитрый план','7tK3xbDHEVA',0]],BEDK={blizhe:0,film:0};
+let yb=null,ybOk=false,bedOn=true,bedV='',bedGo=false,bedT=0,bedVol=0;try{bedOn=localStorage.getItem('ng27bed')!=='off';Object.assign(BEDK,JSON.parse(localStorage.getItem('ng27beds3')||'{}'))}catch(e){}
 function bedMake(){yb=new YT.Player('yb',{host:'https://www.youtube-nocookie.com',playerVars:{controls:0,disablekb:1,playsinline:1},events:{onReady:()=>{ybOk=true;bedSync()},onStateChange:e=>{if(e.data===0&&bedGo){yb.seekTo(2,true);yb.playVideo()}}}})}
 function bedFade(to,ms){clearInterval(bedT);const from=bedVol,t0=Date.now();bedT=setInterval(()=>{const k=Math.min((Date.now()-t0)/ms,1);bedVol=from+(to-from)*k;yb.setVolume(Math.round(bedVol));if(k===1){clearInterval(bedT);if(!to)yb.pauseVideo()}},40)}
 function bedSync(){const has=key in BEDK,g=G[key],s=has&&g.slides[pos],b=has&&BEDS[BEDK[key]%BEDS.length],go=!!(has&&bedOn&&s.t==='q'&&s.s<g.steps-1);
@@ -204,7 +204,7 @@ function bedSync(){const has=key in BEDK,g=G[key],s=has&&g.slides[pos],b=has&&BE
   if(has&&bedV!==b[1]){bedV=b[1];yb.setVolume(bedVol=0);go?yb.loadVideoById({videoId:b[1],startSeconds:b[2]}):yb.cueVideoById({videoId:b[1],startSeconds:b[2]});if(go)bedFade(55,500);return}
   if(go&&!was){yb.playVideo();bedFade(55,500)}else if(!go&&was)bedFade(0,500)}
 $('bBed').addEventListener('click',()=>{bedOn=!bedOn;try{localStorage.setItem('ng27bed',bedOn?'on':'off')}catch(e){}bedSync();fit();$('bBed').blur()});
-$('bBed2').addEventListener('click',()=>{BEDK[key]=(BEDK[key]+1)%BEDS.length;try{localStorage.setItem('ng27beds2',JSON.stringify(BEDK))}catch(e){}bedSync();$('bBed2').blur()});
+$('bBed2').addEventListener('click',()=>{BEDK[key]=(BEDK[key]+1)%BEDS.length;try{localStorage.setItem('ng27beds3',JSON.stringify(BEDK))}catch(e){}bedSync();$('bBed2').blur()});
 function go(p){const g=G[key];if(p<0)return;if(p>=g.slides.length){open(null);return}const a=g.slides[pos],b=g.slides[p];if(!(a.t==='q'&&b.t==='q'&&a.i===b.i))stop();pos=p;history.replaceState(null,'','#'+key+(pos?'-'+pos:''));draw()}
 function open(k,p){stop();key=G[k]?k:null;pos=key?Math.min(Math.max(p||0,0),G[key].slides.length-1):0;history.replaceState(null,'',key?'#'+key+(pos?'-'+pos:''):location.pathname);draw()}
 function cur(){const s=key&&G[key].slides[pos];return s&&s.t==='q'?G[key].list[s.i]:null}
